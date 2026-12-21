@@ -165,6 +165,7 @@ aud.addEventListener("canplay", () => { audioOk = true; refreshMute(); });
 aud.addEventListener("error", () => { audioOk = false; refreshMute(); });
 muteBtn.addEventListener("click", () => { aud.muted = !aud.muted; refreshMute(); });
 function startAudio(){
+  if (started) return;                             // la musica non si ferma né riparte quando si torna alla copertina
   started = true;
   aud.volume = 0;
   aud.play().then(() => {
@@ -299,11 +300,12 @@ async function advance(){
   if (busy) return;
   busy = true; btn.classList.add("lock");
   if (cur < 0) startAudio();                       // dentro al tocco: serve per far partire la musica
-  const target = cur + 1 >= N ? 0 : cur + 1;
-  await load(target);
-  const nu = makeSlide(target), old = stage.lastElementChild;
-  try { await nu.firstElementChild.decode(); } catch (e) {}
-  setAmb(target); setProg(target);
+  const target = cur + 1 >= N ? -1 : cur + 1;   // dopo l'ultima si torna alla copertina
+  if (target >= 0) await load(target);
+  const nu = target < 0 ? makeIntro() : makeSlide(target), old = stage.lastElementChild;
+  if (target >= 0) { try { await nu.firstElementChild.decode(); } catch (e) {} }
+  if (target >= 0) setAmb(target); else amb.forEach(a => a.classList.remove("on"));
+  setProg(target);
   if (reduce){ stage.replaceChildren(nu); }
   else {
     burst();
