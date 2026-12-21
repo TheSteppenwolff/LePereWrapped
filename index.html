@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0a14">
+<title>Le Pere Wrapped</title>
+<style>
+:root{
+  --lime:#c8f26b; --lilla:#a99bff; --salmone:#ff9487; --menta:#5fe3b0; --cielo:#7fd0ff; --oro:#ffd36b;
+  --ink:#0c0a14;
+  /* Posizione del tasto tondo dentro l'immagine. Ritoccali qui se copre qualcosa. */
+  --btn-right:3cqw;
+  --btn-bottom:7.5cqh;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:var(--ink);color:#fff;overflow:hidden;
+  font-family:"Avenir Next","Helvetica Neue",Arial,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+body{display:grid;place-items:center}
+
+/* sfondo sfocato che prende i colori dell'immagine attuale (si vede solo se la finestra è più larga dell'immagine) */
+.amb{position:fixed;inset:-10%;background-size:cover;background-position:center;
+  filter:blur(60px) saturate(1.6) brightness(.55);opacity:0;transition:opacity .9s}
+.amb.on{opacity:1}
+
+/* la cornice ha sempre le proporzioni dell'immagine e sta tutta nello schermo */
+#frame{position:relative;container-type:size;overflow:hidden;background:#000;
+  --ar:.5625;
+  --h:min(100vh, calc(100vw / var(--ar)));
+  --h:min(100dvh, calc(100vw / var(--ar)));
+  height:var(--h);width:calc(var(--h) * var(--ar));
+  box-shadow:0 0 90px rgba(0,0,0,.7)}
+#stage,#fx{position:absolute;inset:0;overflow:hidden}
+#fx{z-index:30;pointer-events:none}
+#confetti{position:absolute;inset:0;z-index:35;pointer-events:none;width:100%;height:100%}
+
+.slide{position:absolute;inset:0;overflow:hidden;background:#000}
+.slide .fg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;user-select:none;-webkit-user-drag:none}
+.col,.bar,.tile{position:absolute}
+
+/* ---------- copertina ---------- */
+.intro{background:#0f0b1c}
+.aur{position:absolute;inset:-60%;filter:blur(8cqw);opacity:.75;animation:spin 16s linear infinite;
+  background:conic-gradient(from 0deg,var(--lilla),var(--salmone),var(--lime),var(--menta),var(--cielo),var(--lilla))}
+.aur::after{content:"";position:absolute;inset:30%;background:#0f0b1c;border-radius:50%;filter:blur(6cqw)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.iw{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 8cqw 12cqh}
+.iw h1{font-size:25cqw;line-height:.82;font-weight:900;letter-spacing:-.05em;color:var(--lime);
+  text-shadow:0 .8cqw 0 rgba(0,0,0,.28);animation:rise .9s cubic-bezier(.2,1.4,.3,1) both}
+.iw h2{font-size:16cqw;line-height:1;font-weight:900;letter-spacing:-.04em;color:#fff;margin-top:2cqw;
+  text-shadow:0 .8cqw 0 rgba(0,0,0,.28);animation:rise .9s .12s cubic-bezier(.2,1.4,.3,1) both}
+.iw p{position:absolute;left:8cqw;bottom:var(--btn-bottom);width:62cqw;font-size:4.4cqw;line-height:1.3;font-weight:700;
+  opacity:.92;animation:rise .9s .35s ease both}
+@keyframes rise{from{transform:translateY(5cqh) scale(.9);opacity:0}to{transform:none;opacity:1}}
+
+/* ---------- tasto tondo ---------- */
+#next{position:absolute;z-index:25;right:var(--btn-right);bottom:var(--btn-bottom);
+  width:clamp(42px,10cqw,64px);aspect-ratio:1;border:0;border-radius:50%;background:#fff;color:var(--ink);
+  display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.5);
+  transition:transform .12s,opacity .3s}
+#next::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid #fff;
+  animation:ring 1.9s ease-out infinite;pointer-events:none}
+@keyframes ring{from{transform:scale(.85);opacity:.9}to{transform:scale(1.55);opacity:0}}
+#next svg{width:46%;height:46%;display:block}
+#next:active{transform:scale(.9)}
+#next.lock{pointer-events:none;opacity:.55}
+#next.lock::after{animation:none;opacity:0}
+button:focus-visible{outline:3px solid var(--lime);outline-offset:4px}
+
+/* ---------- audio on/off ---------- */
+#mute{position:absolute;z-index:25;top:max(22px,3.2cqh);right:4cqw;width:clamp(36px,8.5cqw,48px);aspect-ratio:1;
+  border:0;border-radius:50%;background:rgba(15,11,28,.55);color:#fff;display:grid;place-items:center;cursor:pointer;
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#mute[hidden]{display:none}
+#mute svg{width:50%;height:50%}
+
+/* ---------- progresso ---------- */
+#prog{position:absolute;z-index:20;top:max(8px,1.1cqh);left:3cqw;right:3cqw;display:flex;gap:3px;pointer-events:none;
+  opacity:0;transition:opacity .5s}
+#prog.on{opacity:1}
+#prog i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.25);transition:background .3s}
+#prog i.f{background:rgba(255,255,255,.95)}
+
+@media (prefers-reduced-motion:reduce){.aur{animation:none}#next::after{animation:none}}
+</style>
+</head>
+<body>
+<div class="amb" id="ambA"></div>
+<div class="amb" id="ambB"></div>
+
+<main id="frame" aria-label="Le Pere Wrapped">
+  <div id="stage"></div>
+  <div id="fx"></div>
+  <canvas id="confetti"></canvas>
+  <div id="prog"></div>
+  <button id="mute" hidden aria-label="Musica on/off"></button>
+  <button id="next" aria-label="Avanti"></button>
+</main>
+
+<script>
+/* ============================================================
+   IMPOSTAZIONI
+   ============================================================ */
+const CFG = {
+  title: "Le Pere",
+  subtitle: "Wrapped",
+  hint: "Alza il volume.<br>Poi tocca il tondo qui a destra.",
+  music: "music.mp3",                      // quando avrai la canzone, chiamala così e mettila accanto a index.html
+  images: Array.from({length: 15}, (_, i) => `img/${i + 1}.jpg`)
+};
+
+/* ============================================================
+   CODICE
+   ============================================================ */
+(() => {
+const N = CFG.images.length;
+const $ = s => document.querySelector(s);
+const frame = $("#frame"), stage = $("#stage"), fx = $("#fx"), prog = $("#prog"), btn = $("#next"), muteBtn = $("#mute");
+const P = ["#c8f26b","#a99bff","#ff9487","#5fe3b0","#7fd0ff","#ffd36b"];
+const rnd = a => a[Math.floor(Math.random() * a.length)];
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const anim = (el, kf, o) => el.animate(kf, {fill: "both", ...o}).finished;
+const mk = (cls, css) => { const e = document.createElement("div"); e.className = cls; if (css) Object.assign(e.style, css); return e; };
+
+/* icone */
+const ICON = {
+  play:   '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z"/></svg>',
+  next:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4l8 8-8 8"/></svg>',
+  replay: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.7-6.2"/><path d="M3 3.5v5h5"/></svg>',
+  volOn:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L13 19V5L7.5 9.5z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
+  volOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L13 19V5L7.5 9.5z" fill="currentColor"/><path d="M17 9.5l5 5M22 9.5l-5 5"/></svg>'
+};
+
+/* ---------- caricamento immagini (a una a una, in ordine) ---------- */
+const cache = new Map();
+function load(i){
+  if (!cache.has(i)) cache.set(i, new Promise(res => {
+    const im = new Image(); im.onload = im.onerror = () => res(im); im.src = CFG.images[i];
+  }));
+  return cache.get(i);
+}
+(async () => { for (let i = 0; i < N; i++) await load(i); })();
+load(0).then(im => { if (im.naturalWidth) frame.style.setProperty("--ar", im.naturalWidth / im.naturalHeight); });
+
+/* ---------- sfondo sfocato ---------- */
+const amb = [$("#ambA"), $("#ambB")]; let ambI = 0;
+function setAmb(i){
+  ambI = 1 - ambI;
+  amb[ambI].style.backgroundImage = `url("${CFG.images[i]}")`;
+  amb[ambI].classList.add("on"); amb[1 - ambI].classList.remove("on");
+}
+
+/* ---------- progresso ---------- */
+for (let i = 0; i < N; i++) prog.appendChild(document.createElement("i"));
+const setProg = idx => { prog.classList.toggle("on", idx >= 0); [...prog.children].forEach((e, i) => e.classList.toggle("f", i <= idx)); };
+
+/* ---------- musica ---------- */
+const aud = new Audio(); aud.loop = true; aud.preload = "auto"; aud.src = CFG.music;
+let audioOk = false, started = false;
+function refreshMute(){
+  muteBtn.hidden = !(audioOk && started);
+  muteBtn.innerHTML = aud.muted ? ICON.volOff : ICON.volOn;
+}
+aud.addEventListener("canplay", () => { audioOk = true; refreshMute(); });
+aud.addEventListener("error", () => { audioOk = false; refreshMute(); });
+muteBtn.addEventListener("click", () => { aud.muted = !aud.muted; refreshMute(); });
+function startAudio(){
+  started = true;
+  aud.volume = 0;
+  aud.play().then(() => {
+    let v = 0; const t = setInterval(() => { v = Math.min(.85, v + .04); aud.volume = v; if (v >= .85) clearInterval(t); }, 100);
+  }).catch(() => {});
+  refreshMute();
+}
+
+/* ---------- coriandoli: partono dal tasto ---------- */
+let cfId = 0;
+function burst(){
+  if (reduce) return;
+  const cv = $("#confetti"), ctx = cv.getContext("2d");
+  const W = cv.width = frame.clientWidth, H = cv.height = frame.clientHeight;
+  const fr = frame.getBoundingClientRect(), br = btn.getBoundingClientRect();
+  const ox = br.left - fr.left + br.width / 2, oy = br.top - fr.top + br.height / 2, k = W / 420, my = ++cfId;
+  const ps = Array.from({length: 90}, () => {
+    const a = Math.PI * (1.02 + Math.random() * .62), s = (9 + Math.random() * 17) * k;
+    return {x: ox, y: oy, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: (3 + Math.random() * 5) * k,
+            c: rnd(P), rot: Math.random() * 6, vr: (Math.random() - .5) * .45, l: 1};
+  });
+  (function f(){
+    if (my !== cfId) return;
+    ctx.clearRect(0, 0, W, H); let alive = false;
+    for (const p of ps){
+      p.x += p.vx; p.y += p.vy; p.vy += .42 * k; p.vx *= .985; p.rot += p.vr; p.l -= .016;
+      if (p.l <= 0) continue; alive = true;
+      ctx.save(); ctx.globalAlpha = Math.min(1, p.l * 1.6); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.fillStyle = p.c; ctx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); ctx.restore();
+    }
+    if (alive) requestAnimationFrame(f); else ctx.clearRect(0, 0, W, H);
+  })();
+}
+
+/* ---------- slide ---------- */
+function makeIntro(){
+  const d = mk("slide intro");
+  d.innerHTML = `<div class="aur"></div><div class="iw"><h1></h1><h2></h2><p>${CFG.hint}</p></div>`;
+  d.querySelector("h1").textContent = CFG.title; d.querySelector("h2").textContent = CFG.subtitle;
+  return d;
+}
+function makeSlide(i){
+  const d = mk("slide"), im = document.createElement("img");
+  im.className = "fg"; im.src = CFG.images[i]; im.alt = `Immagine ${i + 1} di ${N}`; im.draggable = false;
+  d.appendChild(im); return d;
+}
+
+/* ============ TRANSIZIONI ============ */
+const origin = () => {
+  const fr = frame.getBoundingClientRect(), br = btn.getBoundingClientRect();
+  return {x: br.left - fr.left + br.width / 2, y: br.top - fr.top + br.height / 2};
+};
+
+// 1. Cerchio che esplode dal tasto: prima colore, poi la nuova immagine che ci sfonda dentro
+async function tCircle(nu, old){
+  const o = origin(), R = Math.hypot(frame.clientWidth, frame.clientHeight) * 1.05, at = `${o.x}px ${o.y}px`;
+  const col = mk("col", {inset: 0, background: rnd(P)});
+  stage.append(col);
+  await anim(col, [{clipPath: `circle(0px at ${at})`}, {clipPath: `circle(${R}px at ${at})`}], {duration: 600, easing: "cubic-bezier(.6,0,.2,1)"});
+  stage.append(nu);
+  anim(nu.firstElementChild, [{transform: "scale(1.7) rotate(-5deg)"}, {transform: "none"}], {duration: 900, easing: "cubic-bezier(.2,1.5,.3,1)"});
+  await anim(nu, [{clipPath: `circle(0px at ${at})`}, {clipPath: `circle(${R}px at ${at})`}], {duration: 700, easing: "cubic-bezier(.3,0,.2,1)"});
+}
+
+// 2. Persiane: strisce colorate calano dall'alto e si ritirano verso il basso
+async function tBars(nu, old){
+  const n = 8, bars = [];
+  for (let i = 0; i < n; i++){
+    const b = mk("bar", {left: (i * 100 / n) + "%", width: (100 / n + .6) + "%", top: 0, height: "100%",
+      background: P[i % P.length], transformOrigin: "top", transform: "scaleY(0)"});
+    fx.append(b); bars.push(b);
+  }
+  const ease = "cubic-bezier(.7,0,.3,1)";
+  await Promise.all(bars.map((b, i) => anim(b, [{transform: "scaleY(0)"}, {transform: "scaleY(1)"}], {duration: 420, delay: i * 55, easing: ease})));
+  stage.replaceChildren(nu);
+  bars.forEach(b => b.style.transformOrigin = "bottom");
+  await Promise.all(bars.map((b, i) => anim(b, [{transform: "scaleY(1)"}, {transform: "scaleY(0)"}], {duration: 420, delay: (n - i) * 55, easing: ease})));
+  fx.replaceChildren();
+}
+
+// 3. Mosaico: tessere che si ribaltano a partire dal centro
+async function tTiles(nu, old){
+  const cols = 6, rows = Math.max(6, Math.round(cols * frame.clientHeight / frame.clientWidth)), tiles = [];
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++){
+    const t = mk("tile", {left: (x * 100 / cols) + "%", top: (y * 100 / rows) + "%", width: (100 / cols + .4) + "%",
+      height: (100 / rows + .4) + "%", background: rnd(P), transform: "scale(0) rotate(90deg)"});
+    t._d = Math.hypot(x - (cols - 1) / 2, y - (rows - 1) / 2) * 80;
+    fx.append(t); tiles.push(t);
+  }
+  const ease = "cubic-bezier(.5,0,.3,1.2)";
+  await Promise.all(tiles.map(t => anim(t, [{transform: "scale(0) rotate(90deg)"}, {transform: "scale(1) rotate(0deg)"}], {duration: 380, delay: t._d, easing: ease})));
+  stage.replaceChildren(nu);
+  await Promise.all(tiles.map(t => anim(t, [{transform: "scale(1) rotate(0deg)"}, {transform: "scale(0) rotate(-90deg)"}], {duration: 380, delay: 560 - t._d * .5, easing: ease})));
+  fx.replaceChildren();
+}
+
+// 4. Vortice: la vecchia viene risucchiata, la nuova arriva girando dal nulla
+async function tSpin(nu, old){
+  stage.append(nu);
+  if (old) anim(old, [{transform: "scale(1) rotate(0)", opacity: 1, filter: "blur(0)"}, {transform: "scale(.1) rotate(200deg)", opacity: 0, filter: "blur(14px)"}], {duration: 750, easing: "ease-in"});
+  await anim(nu, [
+    {transform: "scale(.05) rotate(-260deg)", opacity: 0, filter: "blur(20px) hue-rotate(120deg)"},
+    {transform: "scale(1.07) rotate(5deg)", opacity: 1, filter: "blur(0) hue-rotate(0)", offset: .8},
+    {transform: "none", opacity: 1, filter: "none"}], {duration: 1050, easing: "cubic-bezier(.2,.9,.3,1)"});
+}
+
+// 5. Glitch: la vecchia va in tilt di colore, la nuova si compone a fette
+async function tGlitch(nu, old){
+  if (old) await anim(old, [
+    {transform: "none", filter: "none"},
+    {transform: "translateX(-5%) skewX(10deg)", filter: "hue-rotate(90deg) saturate(3)"},
+    {transform: "translateX(6%)", filter: "hue-rotate(200deg) invert(.35)"},
+    {transform: "translateX(-3%) scaleY(1.06)", filter: "hue-rotate(300deg) contrast(2)"},
+    {transform: "translateX(0)", filter: "none"}], {duration: 480, easing: "steps(5)"});
+  stage.append(nu);
+  await anim(nu, [
+    {clipPath: "inset(0 0 100% 0)", filter: "hue-rotate(180deg) contrast(2.2)"},
+    {clipPath: "inset(45% 0 20% 0)", filter: "hue-rotate(90deg) contrast(1.8)"},
+    {clipPath: "inset(10% 0 55% 0)", filter: "hue-rotate(250deg)"},
+    {clipPath: "inset(0)", filter: "none"}], {duration: 600, easing: "steps(6)"});
+}
+
+const TX = [tCircle, tBars, tTiles, tSpin, tGlitch];
+let txN = -1;
+
+/* ---------- avanzamento ---------- */
+let cur = -1, busy = false;
+function setIcon(){ btn.innerHTML = cur < 0 ? ICON.play : cur >= N - 1 ? ICON.replay : ICON.next;
+  btn.setAttribute("aria-label", cur < 0 ? "Inizia" : cur >= N - 1 ? "Ricomincia" : "Avanti"); }
+
+async function advance(){
+  if (busy) return;
+  busy = true; btn.classList.add("lock");
+  if (cur < 0) startAudio();                       // dentro al tocco: serve per far partire la musica
+  const target = cur + 1 >= N ? 0 : cur + 1;
+  await load(target);
+  const nu = makeSlide(target), old = stage.lastElementChild;
+  try { await nu.firstElementChild.decode(); } catch (e) {}
+  setAmb(target); setProg(target);
+  if (reduce){ stage.replaceChildren(nu); }
+  else {
+    burst();
+    txN = (txN + 1) % TX.length;
+    try { await TX[txN](nu, old); } catch (e) {}
+    stage.replaceChildren(nu); fx.replaceChildren();
+  }
+  cur = target; setIcon();
+  busy = false; btn.classList.remove("lock");
+}
+
+btn.addEventListener("click", advance);
+addEventListener("keydown", e => {
+  if (e.target === btn || e.target === muteBtn) return;
+  if (e.key === "Enter" || e.key === " " || e.key === "ArrowRight"){ e.preventDefault(); advance(); }
+});
+
+stage.append(makeIntro()); setIcon(); refreshMute();
+})();
+</script>
+</body>
+</html>
